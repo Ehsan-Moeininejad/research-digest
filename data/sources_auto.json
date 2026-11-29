@@ -103,5 +103,14 @@
   "origin": "scout",
   "added": "2026-11-08",
   "why": "پیشنهاد هفتگی منابع (2026-11-08)"
+ },
+ {
+  "name": "IAB Research & Reports",
+  "url": "https://www.iab.com/feed/",
+  "hint": "performance",
+  "tier": 1,
+  "origin": "scout",
+  "added": "2026-11-29",
+  "why": "پیشنهاد هفتگی منابع (2026-11-29)"
  }
 ]
