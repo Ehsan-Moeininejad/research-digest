@@ -112,5 +112,14 @@
   "origin": "scout",
   "added": "2026-11-29",
   "why": "پیشنهاد هفتگی منابع (2026-11-29)"
+ },
+ {
+  "name": "Deliveroo Engineering",
+  "url": "https://deliveroo.engineering/feed.xml",
+  "hint": "growth",
+  "tier": 1,
+  "origin": "scout",
+  "added": "2026-12-06",
+  "why": "پیشنهاد هفتگی منابع (2026-12-06)"
  }
 ]
