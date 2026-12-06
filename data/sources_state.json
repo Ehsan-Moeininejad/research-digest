@@ -690,7 +690,26 @@
    6.0,
    5.0,
    4.0,
-   4.0
+   4.0,
+   2.0,
+   2.0,
+   2.0,
+   1.0,
+   2.0,
+   2.0,
+   2.0,
+   1.0,
+   1.0,
+   4.0,
+   4.0,
+   6.0,
+   5.0,
+   6.0,
+   5.0,
+   6.0,
+   5.0,
+   4.0,
+   6.0
   ],
   "picks": 3,
   "name": "PPC Land",
@@ -786,6 +805,7 @@
    4.0,
    3.0,
    4.0,
+   4.0,
    4.0
   ],
   "picks": 2,
@@ -795,7 +815,7 @@
   "kind": "article",
   "last_try": "2026-12-06",
   "last_ok": "2026-12-06",
-  "last_item": "2026-12-05",
+  "last_item": "2026-12-06",
   "last_pick": "2026-10-04",
   "tier": 2,
   "until": "2026-11-04",
@@ -856,7 +876,8 @@
    2.0,
    7.0,
    7.0,
-   4.0
+   4.0,
+   5.0
   ],
   "picks": 1,
   "name": "Lenny's Newsletter",
@@ -865,7 +886,7 @@
   "kind": "article",
   "last_try": "2026-12-06",
   "last_ok": "2026-12-06",
-  "last_item": "2026-12-05",
+  "last_item": "2026-12-06",
   "tier": 2,
   "rev": 7,
   "acc": 1,
@@ -918,7 +939,9 @@
  "https://www.growthunhinged.com/feed": {
   "status": "active",
   "fails": 0,
-  "scores": [],
+  "scores": [
+   7.0
+  ],
   "picks": 0,
   "name": "Growth Unhinged",
   "hint": "growth",
@@ -927,7 +950,7 @@
   "last_try": "2026-12-06",
   "tier": 2,
   "last_ok": "2026-12-06",
-  "last_item": "2026-12-02"
+  "last_item": "2026-12-06"
  },
  "https://netflixtechblog.com/feed": {
   "status": "active",
@@ -1466,7 +1489,9 @@
    6.0,
    6.0,
    5.0,
-   6.0
+   6.0,
+   6.0,
+   7.0
   ],
   "picks": 0,
   "name": "Towards Data Science",
@@ -1475,7 +1500,7 @@
   "kind": "article",
   "last_try": "2026-12-06",
   "last_ok": "2026-12-06",
-  "last_item": "2026-12-05",
+  "last_item": "2026-12-06",
   "tier": 2,
   "until": "2026-12-04",
   "rev": 0,
@@ -1560,7 +1585,8 @@
   "status": "active",
   "fails": 0,
   "scores": [
-   3.0
+   3.0,
+   6.0
   ],
   "picks": 1,
   "name": "Practical Ecommerce",
@@ -1569,7 +1595,7 @@
   "kind": "article",
   "last_try": "2026-12-06",
   "last_ok": "2026-12-06",
-  "last_item": "2026-12-04",
+  "last_item": "2026-12-06",
   "last_pick": "2026-10-04",
   "tier": 2,
   "until": "2026-12-04",
