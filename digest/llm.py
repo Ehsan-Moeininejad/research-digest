@@ -38,6 +38,18 @@ OPENAI_COMPAT = {
              "prefer": ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct",
                         "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b", "openai/gpt-oss-20b",
                         "llama-3.1-8b-instant"]},
+    "mistral": {"key": "MISTRAL_API_KEY", "base": "https://api.mistral.ai/v1", "gap": 2.0,
+                "prefer": ["mistral-medium-latest", "mistral-small-latest", "open-mistral-nemo", "ministral-8b-latest"]},
+    "sambanova": {"key": "SAMBANOVA_API_KEY", "base": "https://api.sambanova.ai/v1", "gap": 3.0,
+                  "prefer": ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-V3.1", "gpt-oss-120b", "Llama-4-Maverick-17B-128E-Instruct",
+                             "Qwen3-32B", "Meta-Llama-3.1-8B-Instruct"]},
+    "nvidia": {"key": "NVIDIA_API_KEY", "base": "https://integrate.api.nvidia.com/v1", "gap": 2.0,
+               "prefer": ["meta/llama-3.3-70b-instruct", "openai/gpt-oss-120b", "deepseek-ai/deepseek-v3.1",
+                          "qwen/qwen3-235b-a22b", "mistralai/mistral-small-3.1-24b-instruct-2503",
+                          "meta/llama-3.1-8b-instruct"]},
+    "huggingface": {"key": "HF_TOKEN", "base": "https://router.huggingface.co/v1", "gap": 3.0,
+                    "prefer": ["meta-llama/Llama-3.3-70B-Instruct", "openai/gpt-oss-120b", "Qwen/Qwen3-235B-A22B-Instruct-2507",
+                               "deepseek-ai/DeepSeek-V3.1", "meta-llama/Llama-3.1-8B-Instruct"]},
     "ollama": {"key": "OLLAMA_API_KEY", "base": "https://ollama.com/v1", "gap": 3.0,
                "prefer": ["gpt-oss:120b", "deepseek-v4-flash", "qwen3.5", "gpt-oss:20b", "qwen3-coder:480b",
                           "kimi-k2.6", "glm-4.6"]},
@@ -48,8 +60,10 @@ OPENAI_COMPAT = {
                               "deepseek/deepseek-chat-v3-0324:free", "qwen/qwen3-235b-a22b:free",
                               "google/gemma-3-27b-it:free", "mistralai/mistral-small-3.2-24b-instruct:free"]},
 }
+DEFAULT_CHAIN = "groq,gemini,cerebras,sambanova,mistral,nvidia,ollama,openrouter,huggingface,local"
 _NOT_CHAT = ("whisper", "tts", "guard", "embed", "audio", "vision", "image", "playai", "orpheus", "compound",
-             "safeguard", "moderation", "transcribe", "speech")
+             "safeguard", "moderation", "transcribe", "speech", "rerank", "reward", "ocr", "pixtral", "codestral",
+             "devstral", "voxtral", "-vl", "nemoretriever", "parse", "detector", "clip", "nv-embed")
 _DAILY = ("per day", "per-day", "free-models-per", "usage limit", "weekly", "session limit", "tpd", "rpd", "daily", "quota", "credits", "insufficient")
 
 
@@ -59,7 +73,7 @@ class ProviderDown(Exception):
 
 class LLM:
     def __init__(self):
-        chain = os.getenv("LLM_PROVIDER", "").strip().lower() or "groq,gemini,ollama,openrouter,cerebras,local"
+        chain = os.getenv("LLM_PROVIDER", "").strip().lower() or DEFAULT_CHAIN
         self.providers = []
         for name in [p.strip() for p in chain.split(",") if p.strip()]:
             if name == "local":
@@ -73,15 +87,19 @@ class LLM:
                 if models:
                     self.providers.append({"name": name, "models": models, "gap": cfg["gap"]})
             elif name == "gemini" and os.getenv("GEMINI_API_KEY"):
-                models = [os.getenv("LLM_MODEL")] if os.getenv("LLM_MODEL") else GEMINI_MODELS
-                self.providers.append({"name": "gemini", "models": list(models), "gap": 7.0})
+                if os.getenv("LLM_MODEL"):
+                    models = [os.getenv("LLM_MODEL")]
+                else:   # the free flash models this key can use right now, so a busy one is swapped instantly
+                    models = GEMINI_MODELS + [m for m in _gemini_alternatives(GEMINI_MODELS[0]) if m not in GEMINI_MODELS]
+                self.providers.append({"name": "gemini", "models": models, "gap": 4.0, "alts": True})
             elif name == "anthropic" and os.getenv("ANTHROPIC_API_KEY"):
                 self.providers.append({"name": "anthropic", "models": [os.getenv("ANTHROPIC_MODEL") or "claude-haiku-4-5-20251001"], "gap": 0.0})
             elif name == "github":
                 log.warning("LLM_PROVIDER lists 'github', but GitHub Models was retired on 30 July 2026 — ignored")
         if not self.providers:
             raise RuntimeError("No usable LLM provider: add at least one free key as a repository secret "
-                               "(GROQ_API_KEY, GEMINI_API_KEY, OLLAMA_API_KEY, OPENROUTER_API_KEY or CEREBRAS_API_KEY)")
+                               "(GROQ_API_KEY, GEMINI_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, MISTRAL_API_KEY, "
+                               "NVIDIA_API_KEY, OLLAMA_API_KEY, OPENROUTER_API_KEY or HF_TOKEN)")
         self.calls = 0
         self._last = 0.0
         self.total_failures = 0   # calls on which every provider failed; after 2 the run stops calling (fail fast)
@@ -177,7 +195,7 @@ class LLM:
             e = RuntimeError("local Ollama is not running (yet)")
             e.retry_after = 240
             raise e
-        model = p["models"][0]
+        model = _pick(p)
         headers = {"Content-Type": "application/json"}
         if cfg["key"]:
             headers["Authorization"] = f"Bearer {os.environ[cfg['key']]}"
@@ -194,7 +212,7 @@ class LLM:
         low = r.text.lower()
 
         def next_model(reason):
-            p["models"].pop(0)
+            p["models"].remove(model)
             if not p["models"]:
                 raise ProviderDown(f"{p['name']}: no model left ({reason})")
             log.warning("%s model %s unusable (%s) — switching to %s", p["name"], model, reason, p["models"][0])
@@ -219,13 +237,9 @@ class LLM:
                 ra = 0
             if any(k in low for k in _DAILY) or ra > 120:
                 next_model("daily limit reached")
-            e = RuntimeError(f"{p['name']} 429 rate limit: {text}")
-            e.retry_after = int(min(90, max(ra, 20)))
-            raise e
+            _cool(p, model, min(90, max(ra, 20)), f"429 rate limit: {text}")
         if r.status_code >= 500:
-            e = RuntimeError(f"{p['name']} HTTP {r.status_code}: {text}")
-            e.retry_after = 20
-            raise e
+            _cool(p, model, 30, f"HTTP {r.status_code}: {text}")
         if r.status_code >= 400:
             raise RuntimeError(f"{p['name']} HTTP {r.status_code}: {text}")
         try:
@@ -244,7 +258,7 @@ class LLM:
         return content
 
     def _gemini(self, p, system, user, max_tokens):
-        model = p["models"][0]
+        model = _pick(p)
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         gen = {"responseMimeType": "application/json", "maxOutputTokens": max(max_tokens, 8000)}
         if model.startswith("gemini-2"):
@@ -256,23 +270,25 @@ class LLM:
             body["generationConfig"] = {"responseMimeType": "application/json", "maxOutputTokens": gen["maxOutputTokens"]}
             r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=300)
         if r.status_code == 404 and len(p["models"]) > 1:
-            p["models"].pop(0)
+            p["models"].remove(model)
             e = RuntimeError(f"Gemini model {model} not found — trying {p['models'][0]}")
             e.retry_after = 2
             raise e
         if r.status_code == 404:
             raise ProviderDown(f"Gemini model '{model}' not available: {r.text[:250]} — set Variable LLM_MODEL")
-        if r.status_code in (429, 500, 503) and len(p["models"]) == 1 and not p.get("alts"):
+        if r.status_code in (429, 500, 503) and not p.get("alts"):
             p["alts"] = True
-            alts = _gemini_alternatives(model)
+            alts = [m for m in _gemini_alternatives(model) if m not in p["models"]]
             if alts:
                 p["models"] += alts
-                log.info("Gemini %s overloaded — alternates: %s", model, ", ".join(alts))
-        if r.status_code in (429, 500, 503) and len(p["models"]) > 1:
-            p["models"].append(p["models"].pop(0))  # rotate: next attempt uses another model
-            e = RuntimeError(f"Gemini {model} HTTP {r.status_code} (overloaded) — next time {p['models'][0]}")
-            e.retry_after = 30
-            raise e
+                log.info("Gemini %s busy — alternates: %s", model, ", ".join(alts))
+        if r.status_code == 429 and any(k in r.text.lower() for k in ("per day", "perday", "daily")):
+            p["models"].remove(model)
+            if not p["models"]:
+                raise ProviderDown("Gemini: every model is out of its daily quota")
+            _cool(p, None, 0, f"Gemini {model} daily quota reached")
+        if r.status_code in (429, 500, 503):
+            _cool(p, model, 60, f"Gemini {model} HTTP {r.status_code} (busy)")
 
         if r.status_code >= 400:
             raise RuntimeError(f"Gemini HTTP {r.status_code}: {r.text[:240]}")
@@ -323,7 +339,31 @@ def _gemini_alternatives(current: str) -> list:
     names = [n for n in names if n.startswith("gemini-") and n != current and not any(k in n for k in skip)]
     names.sort(reverse=True)
     flash = [n for n in names if "flash" in n]
-    return (flash + [n for n in names if n not in flash])[:4]
+    return (flash + [n for n in names if n not in flash])[:8]
+
+
+def _pick(p) -> str:
+    """First model of the provider that is not cooling down; if all are, ask the caller to park the provider."""
+    now = time.time()
+    cool = p.setdefault("mcool", {})
+    for m in p["models"]:
+        if cool.get(m, 0) <= now:
+            return m
+    e = RuntimeError(f"{p['name']}: all {len(p['models'])} models cooling down")
+    e.retry_after = int(max(2, min(cool.get(m, now) for m in p["models"]) - now))
+    raise e
+
+
+def _cool(p, model, seconds, reason):
+    """Rest one model; if another model of the same provider is free, retry right away with it."""
+    now = time.time()
+    cool = p.setdefault("mcool", {})
+    if model:
+        cool[model] = now + seconds
+    free = [m for m in p["models"] if cool.get(m, 0) <= now]
+    e = RuntimeError(f"{p['name']} {model or ''} {reason}"[:300] + (f" — next: {free[0]}" if free else ""))
+    e.retry_after = 1 if free else int(max(2, min(cool.get(m, now) for m in p["models"]) - now))
+    raise e
 
 
 def _local_up() -> bool:
