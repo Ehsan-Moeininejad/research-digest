@@ -1,12 +1,15 @@
 """
 LLM client with automatic fallback, returns parsed JSON. Every provider below has a free tier.
 
-Default chain (LLM_PROVIDER, comma-separated): cerebras,groq,gemini,openrouter
+Default chain (LLM_PROVIDER, comma-separated): groq,gemini,ollama,openrouter,cerebras,local
 Only providers whose key is set are used:
-- cerebras   → Cerebras free tier (CEREBRAS_API_KEY)
 - groq       → Groq free tier (GROQ_API_KEY)
 - gemini     → Google Gemini free tier (GEMINI_API_KEY)
+- ollama     → Ollama Cloud free tier (OLLAMA_API_KEY)
 - openrouter → OpenRouter free models, the ":free" ones (OPENROUTER_API_KEY)
+- cerebras   → Cerebras (CEREBRAS_API_KEY)
+- local      → Ollama inside the GitHub runner (LOCAL_MODEL, started by the workflow; no key, slow, last resort)
+The client keeps switching: a busy provider is parked for a short while and the next one is used.
 - anthropic  → Claude (ANTHROPIC_API_KEY, paid; only if you add it to LLM_PROVIDER yourself)
 Inside a provider, a model that hits its daily limit or disappears is swapped for another model of the same
 provider (the list is read live from the provider), so a renamed or retired model does not stop the digest.
@@ -35,6 +38,11 @@ OPENAI_COMPAT = {
              "prefer": ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct",
                         "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b", "openai/gpt-oss-20b",
                         "llama-3.1-8b-instant"]},
+    "ollama": {"key": "OLLAMA_API_KEY", "base": "https://ollama.com/v1", "gap": 3.0,
+               "prefer": ["gpt-oss:120b", "deepseek-v4-flash", "qwen3.5", "gpt-oss:20b", "qwen3-coder:480b",
+                          "kimi-k2.6", "glm-4.6"]},
+    # Ollama running inside the GitHub runner itself: no key, no quota, slower. Always the last resort.
+    "local": {"key": None, "base": "http://localhost:11434/v1", "gap": 0.0, "prefer": []},
     "openrouter": {"key": "OPENROUTER_API_KEY", "base": "https://openrouter.ai/api/v1", "gap": 4.0,
                    "prefer": ["meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-120b:free",
                               "deepseek/deepseek-chat-v3-0324:free", "qwen/qwen3-235b-a22b:free",
@@ -42,7 +50,7 @@ OPENAI_COMPAT = {
 }
 _NOT_CHAT = ("whisper", "tts", "guard", "embed", "audio", "vision", "image", "playai", "orpheus", "compound",
              "safeguard", "moderation", "transcribe", "speech")
-_DAILY = ("per day", "per-day", "free-models-per", "tpd", "rpd", "daily", "quota", "credits", "insufficient")
+_DAILY = ("per day", "per-day", "free-models-per", "usage limit", "weekly", "session limit", "tpd", "rpd", "daily", "quota", "credits", "insufficient")
 
 
 class ProviderDown(Exception):
@@ -51,10 +59,14 @@ class ProviderDown(Exception):
 
 class LLM:
     def __init__(self):
-        chain = os.getenv("LLM_PROVIDER", "").strip().lower() or "cerebras,groq,gemini,openrouter"
+        chain = os.getenv("LLM_PROVIDER", "").strip().lower() or "groq,gemini,ollama,openrouter,cerebras,local"
         self.providers = []
         for name in [p.strip() for p in chain.split(",") if p.strip()]:
-            if name in OPENAI_COMPAT and os.getenv(OPENAI_COMPAT[name]["key"]):
+            if name == "local":
+                model = os.getenv("LOCAL_MODEL", "").strip()
+                if model:
+                    self.providers.append({"name": "local", "models": [model], "gap": 0.0})
+            elif name in OPENAI_COMPAT and os.getenv(OPENAI_COMPAT[name]["key"]):
                 cfg = OPENAI_COMPAT[name]
                 override = os.getenv(f"{name.upper()}_MODEL")
                 models = [override] if override else _compat_models(name)
@@ -69,12 +81,12 @@ class LLM:
                 log.warning("LLM_PROVIDER lists 'github', but GitHub Models was retired on 30 July 2026 — ignored")
         if not self.providers:
             raise RuntimeError("No usable LLM provider: add at least one free key as a repository secret "
-                               "(GROQ_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY)")
+                               "(GROQ_API_KEY, GEMINI_API_KEY, OLLAMA_API_KEY, OPENROUTER_API_KEY or CEREBRAS_API_KEY)")
         self.calls = 0
         self._last = 0.0
         self.total_failures = 0   # calls on which every provider failed; after 2 the run stops calling (fail fast)
         # free OpenAI-compatible tiers have small per-minute token limits; callers size their batches with this
-        self.small = self.providers[0]["name"] in OPENAI_COMPAT
+        self.small = True   # batches sized for the strictest free tier, so any provider in the rotation can take them
         log.info("LLM chain: %s", " → ".join(f"{p['name']}:{p['models'][0]}" for p in self.providers))
 
     @property
@@ -82,57 +94,74 @@ class LLM:
         return f"{self.providers[0]['name']}:{self.providers[0]['models'][0]}" if self.providers else "none"
 
     # ---------------------------------------------------------------
-    def json(self, system: str, user: str, max_tokens: int = 4000, retries: int = 5):
-        """Try providers in order. A provider that is down/out of quota is dropped for the rest of the run;
-        one that only returned unparseable text twice is skipped for this call but kept for the next."""
-        if self.total_failures >= 2:
+    def json(self, system: str, user: str, max_tokens: int = 4000, max_wait: int = 600):
+        """Keep switching between providers until one answers.
+
+        - A busy / rate-limited provider is parked for a short cooldown and the next provider is tried at once;
+          it comes back into the rotation when the cooldown ends, so nothing is dropped for a temporary 429/503.
+        - A provider is dropped for the rest of the run only when it can never work this run
+          (bad key, retired service, every model out of its daily quota).
+        - If every provider is parked, wait for the first one to come back (up to max_wait seconds per call)."""
+        if self.total_failures >= 3:
             raise RuntimeError("LLM unavailable for this run (fail-fast after repeated total failures)")
-        for p in list(self.providers):
-            last, bad_json, dead = None, 0, False
-            for attempt in range(1, retries + 1):
-                gap = time.time() - self._last
-                if gap < p["gap"]:
-                    time.sleep(p["gap"] - gap)
-                self._last = time.time()
-                self.calls += 1
-                raw = ""
-                try:
-                    raw = self._call(p, system, user, max_tokens)
-                    out = _parse_json(raw)
-                    self.total_failures = 0
-                    return out
-                except ProviderDown as e:
-                    last, dead = e, True
+        started, bad_json, last = time.time(), {}, None
+        while self.providers:
+            now = time.time()
+            ready = [p for p in self.providers if p.get("until", 0) <= now and bad_json.get(p["name"], 0) < 2]
+            # the in-runner model is slow: use it only when every cloud provider is gone, parked for > 3 minutes,
+            # or has kept failing on this call for more than 2.5 minutes
+            cloud = [p for p in self.providers if p["name"] != "local" and bad_json.get(p["name"], 0) < 2]
+            if cloud and min(p.get("until", 0) for p in cloud) - now < 180 and now - started < 150:
+                ready = [p for p in ready if p["name"] != "local"]
+            if not ready:
+                waiting = [p for p in self.providers if bad_json.get(p["name"], 0) < 2]
+                if not waiting:
                     break
-                except json.JSONDecodeError as e:
-                    last = e
-                    bad_json += 1
-                    log.warning("LLM %s returned unparseable output (%d): %s | raw: %r",
-                                p["name"], bad_json, e, (raw or "")[:300])
-                    if bad_json >= 2:
-                        break
-                    time.sleep(5)
-                except Exception as e:  # noqa: BLE001
-                    last = e
-                    wait = getattr(e, "retry_after", None)
-                    if wait is None:
-                        wait = min(90, 15 * attempt)
-                    if wait > 300:
-                        log.warning("%s asks to wait %ss — switching provider", p["name"], wait)
-                        dead = True
-                        break
-                    log.warning("LLM %s failed (attempt %d/%d): %s — retry in %ds",
-                                p["name"], attempt, retries, str(e)[:300], wait)
-                    time.sleep(wait)
-            else:
-                dead = True  # retries exhausted
-            if dead and p in self.providers:
+                nxt = min(p.get("until", 0) for p in waiting)
+                if nxt - started > max_wait:
+                    break
+                time.sleep(max(1.0, nxt - now))
+                continue
+            p = ready[0]                                    # best available provider, in chain order
+            gap = time.time() - self._last
+            if gap < p["gap"]:
+                time.sleep(p["gap"] - gap)
+            self._last = time.time()
+            self.calls += 1
+            raw = ""
+            try:
+                raw = self._call(p, system, user, max_tokens)
+                out = _parse_json(raw)
+                self.total_failures = 0
+                p["fails"] = 0
+                return out
+            except ProviderDown as e:
+                last = e
                 self.providers.remove(p)
-                log.error("provider %s dropped for this run (%s)", p["name"], str(last)[:200])
-            else:
-                log.warning("provider %s skipped for this call (%s)", p["name"], str(last)[:200])
+                log.error("provider %s dropped for this run (%s)", p["name"], str(e)[:200])
+            except json.JSONDecodeError as e:
+                last = e
+                bad_json[p["name"]] = bad_json.get(p["name"], 0) + 1
+                log.warning("LLM %s returned unparseable output (%d): %s | raw: %r",
+                            p["name"], bad_json[p["name"]], e, (raw or "")[:300])
+            except Exception as e:  # noqa: BLE001
+                last = e
+                p["fails"] = p.get("fails", 0) + 1
+                wait = getattr(e, "retry_after", None)
+                if wait is None:
+                    wait = min(120, 15 * p["fails"])
+                if wait > 900:
+                    self.providers.remove(p)
+                    log.error("provider %s dropped for this run (asks to wait %ss)", p["name"], wait)
+                    continue
+                p["until"] = time.time() + wait
+                others = [q["name"] for q in self.providers if q is not p]
+                log.warning("LLM %s:%s busy (%s) — parked %ds%s", p["name"], p["models"][0] if p["models"] else "-",
+                            str(e)[:200], wait, f", switching to {others[0]}" if others else "")
+            if time.time() - started > max_wait:
+                break
         self.total_failures += 1
-        raise RuntimeError("All LLM providers failed for this call")
+        raise RuntimeError(f"All LLM providers failed for this call ({str(last)[:150]})")
 
     # ---------------------------------------------------------------
     def _call(self, p, system, user, max_tokens):
@@ -144,8 +173,14 @@ class LLM:
 
     def _compat(self, p, system, user, max_tokens):
         cfg = OPENAI_COMPAT[p["name"]]
+        if p["name"] == "local" and not _local_up():
+            e = RuntimeError("local Ollama is not running (yet)")
+            e.retry_after = 240
+            raise e
         model = p["models"][0]
-        headers = {"Authorization": f"Bearer {os.environ[cfg['key']]}", "Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json"}
+        if cfg["key"]:
+            headers["Authorization"] = f"Bearer {os.environ[cfg['key']]}"
         if p["name"] == "openrouter":
             headers.update({"HTTP-Referer": "https://github.com/research-digest", "X-Title": "Research Digest"})
         payload = {"model": model, "max_tokens": max_tokens, "temperature": 0.3,
@@ -153,7 +188,8 @@ class LLM:
                                 {"role": "user", "content": user}]}
         if "gpt-oss" in model:
             payload["reasoning_effort"] = "low"   # keep the hidden reasoning short so the answer fits
-        r = requests.post(f"{cfg['base']}/chat/completions", headers=headers, json=payload, timeout=300)
+        r = requests.post(f"{cfg['base']}/chat/completions", headers=headers, json=payload,
+                          timeout=1200 if p["name"] == "local" else 300)
         text = r.text[:300]
         low = r.text.lower()
 
@@ -234,8 +270,8 @@ class LLM:
                 log.info("Gemini %s overloaded — alternates: %s", model, ", ".join(alts))
         if r.status_code in (429, 500, 503) and len(p["models"]) > 1:
             p["models"].append(p["models"].pop(0))  # rotate: next attempt uses another model
-            e = RuntimeError(f"Gemini {model} HTTP {r.status_code} (overloaded) — switching to {p['models'][0]}")
-            e.retry_after = 20
+            e = RuntimeError(f"Gemini {model} HTTP {r.status_code} (overloaded) — next time {p['models'][0]}")
+            e.retry_after = 30
             raise e
 
         if r.status_code >= 400:
@@ -288,6 +324,13 @@ def _gemini_alternatives(current: str) -> list:
     names.sort(reverse=True)
     flash = [n for n in names if "flash" in n]
     return (flash + [n for n in names if n not in flash])[:4]
+
+
+def _local_up() -> bool:
+    try:
+        return requests.get("http://localhost:11434/api/tags", timeout=5).ok
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _compat_models(name: str) -> list:
