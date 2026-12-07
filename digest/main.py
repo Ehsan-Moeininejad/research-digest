@@ -615,7 +615,7 @@ def main():
         judged.save()
         reg.save()
         log.error("No article could be briefed (LLM providers unavailable?) — progress saved, digest not published.")
-        return
+        sys.exit(1)   # fail the run (red ✗ + GitHub email) instead of finishing green with no digest
     note = editor_note(llm, articles)
 
     # ---- leaderboard: new pieces compete; categories not yet full are seeded from the last month

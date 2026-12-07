@@ -1,11 +1,17 @@
 """
-LLM client with automatic fallback, returns parsed JSON.
+LLM client with automatic fallback, returns parsed JSON. Every provider below has a free tier.
 
-Default chain (LLM_PROVIDER, comma-separated): github,gemini
-- github    → GitHub Models (free, uses the workflow's own GITHUB_TOKEN; no key to manage)
-- gemini    → Google Gemini free tier (GEMINI_API_KEY)
-- anthropic → Claude (ANTHROPIC_API_KEY, paid)
-If a provider keeps failing (overload, quota, unknown model) the run switches to the next one.
+Default chain (LLM_PROVIDER, comma-separated): cerebras,groq,gemini,openrouter
+Only providers whose key is set are used:
+- cerebras   → Cerebras free tier (CEREBRAS_API_KEY)
+- groq       → Groq free tier (GROQ_API_KEY)
+- gemini     → Google Gemini free tier (GEMINI_API_KEY)
+- openrouter → OpenRouter free models, the ":free" ones (OPENROUTER_API_KEY)
+- anthropic  → Claude (ANTHROPIC_API_KEY, paid; only if you add it to LLM_PROVIDER yourself)
+Inside a provider, a model that hits its daily limit or disappears is swapped for another model of the same
+provider (the list is read live from the provider), so a renamed or retired model does not stop the digest.
+If a provider keeps failing (overload, quota, no model left) the run switches to the next one.
+GitHub Models was retired by GitHub on 30 July 2026 and is no longer used.
 """
 import json
 import logging
@@ -17,8 +23,26 @@ import requests
 
 log = logging.getLogger("digest")
 
-GITHUB_MODELS = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini", "openai/gpt-4.1"]
 GEMINI_MODELS = ["gemini-3.8-flash"]
+
+# OpenAI-compatible free providers. "prefer" is tried first (if the provider still offers it);
+# any other chat model the provider lists is appended automatically.
+OPENAI_COMPAT = {
+    "cerebras": {"key": "CEREBRAS_API_KEY", "base": "https://api.cerebras.ai/v1", "gap": 3.0,
+                 "prefer": ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507", "qwen-3-32b",
+                            "llama3.1-8b"]},
+    "groq": {"key": "GROQ_API_KEY", "base": "https://api.groq.com/openai/v1", "gap": 6.0,
+             "prefer": ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct",
+                        "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b", "openai/gpt-oss-20b",
+                        "llama-3.1-8b-instant"]},
+    "openrouter": {"key": "OPENROUTER_API_KEY", "base": "https://openrouter.ai/api/v1", "gap": 4.0,
+                   "prefer": ["meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-120b:free",
+                              "deepseek/deepseek-chat-v3-0324:free", "qwen/qwen3-235b-a22b:free",
+                              "google/gemma-3-27b-it:free", "mistralai/mistral-small-3.2-24b-instruct:free"]},
+}
+_NOT_CHAT = ("whisper", "tts", "guard", "embed", "audio", "vision", "image", "playai", "orpheus", "compound",
+             "safeguard", "moderation", "transcribe", "speech")
+_DAILY = ("per day", "per-day", "free-models-per", "tpd", "rpd", "daily", "quota", "credits", "insufficient")
 
 
 class ProviderDown(Exception):
@@ -27,24 +51,30 @@ class ProviderDown(Exception):
 
 class LLM:
     def __init__(self):
-        chain = os.getenv("LLM_PROVIDER", "").strip().lower() or "github,gemini"
+        chain = os.getenv("LLM_PROVIDER", "").strip().lower() or "cerebras,groq,gemini,openrouter"
         self.providers = []
         for name in [p.strip() for p in chain.split(",") if p.strip()]:
-            if name == "github" and os.getenv("GITHUB_TOKEN"):
-                models = [os.getenv("GITHUB_MODEL")] if os.getenv("GITHUB_MODEL") else GITHUB_MODELS
-                self.providers.append({"name": "github", "models": list(models), "gap": 5.0})
+            if name in OPENAI_COMPAT and os.getenv(OPENAI_COMPAT[name]["key"]):
+                cfg = OPENAI_COMPAT[name]
+                override = os.getenv(f"{name.upper()}_MODEL")
+                models = [override] if override else _compat_models(name)
+                if models:
+                    self.providers.append({"name": name, "models": models, "gap": cfg["gap"]})
             elif name == "gemini" and os.getenv("GEMINI_API_KEY"):
                 models = [os.getenv("LLM_MODEL")] if os.getenv("LLM_MODEL") else GEMINI_MODELS
                 self.providers.append({"name": "gemini", "models": list(models), "gap": 7.0})
             elif name == "anthropic" and os.getenv("ANTHROPIC_API_KEY"):
                 self.providers.append({"name": "anthropic", "models": [os.getenv("ANTHROPIC_MODEL") or "claude-haiku-4-5-20251001"], "gap": 0.0})
+            elif name == "github":
+                log.warning("LLM_PROVIDER lists 'github', but GitHub Models was retired on 30 July 2026 — ignored")
         if not self.providers:
-            raise RuntimeError("No usable LLM provider: set GITHUB_TOKEN (automatic in Actions) or GEMINI_API_KEY")
+            raise RuntimeError("No usable LLM provider: add at least one free key as a repository secret "
+                               "(GROQ_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY)")
         self.calls = 0
         self._last = 0.0
         self.total_failures = 0   # calls on which every provider failed; after 2 the run stops calling (fail fast)
-        # GitHub Models free tier has small per-request limits; callers size their batches with this
-        self.small = self.providers[0]["name"] == "github"
+        # free OpenAI-compatible tiers have small per-minute token limits; callers size their batches with this
+        self.small = self.providers[0]["name"] in OPENAI_COMPAT
         log.info("LLM chain: %s", " → ".join(f"{p['name']}:{p['models'][0]}" for p in self.providers))
 
     @property
@@ -52,7 +82,7 @@ class LLM:
         return f"{self.providers[0]['name']}:{self.providers[0]['models'][0]}" if self.providers else "none"
 
     # ---------------------------------------------------------------
-    def json(self, system: str, user: str, max_tokens: int = 4000, retries: int = 4):
+    def json(self, system: str, user: str, max_tokens: int = 4000, retries: int = 5):
         """Try providers in order. A provider that is down/out of quota is dropped for the rest of the run;
         one that only returned unparseable text twice is skipped for this call but kept for the next."""
         if self.total_failures >= 2:
@@ -84,7 +114,9 @@ class LLM:
                     time.sleep(5)
                 except Exception as e:  # noqa: BLE001
                     last = e
-                    wait = getattr(e, "retry_after", None) or min(120, 20 * attempt)
+                    wait = getattr(e, "retry_after", None)
+                    if wait is None:
+                        wait = min(90, 15 * attempt)
                     if wait > 300:
                         log.warning("%s asks to wait %ss — switching provider", p["name"], wait)
                         dead = True
@@ -104,51 +136,75 @@ class LLM:
 
     # ---------------------------------------------------------------
     def _call(self, p, system, user, max_tokens):
-        if p["name"] == "github":
-            return self._github(p, system, user, min(max_tokens, 4000))
+        if p["name"] in OPENAI_COMPAT:
+            return self._compat(p, system, user, min(max_tokens, 8000))
         if p["name"] == "gemini":
             return self._gemini(p, system, user, max_tokens)
         return self._anthropic(p, system, user, max_tokens)
 
-    def _github(self, p, system, user, max_tokens):
-        url = "https://models.github.ai/inference/chat/completions"
-        headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Content-Type": "application/json",
-                   "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-        payload = {"model": p["models"][0], "max_tokens": max_tokens, "temperature": 0.3,
+    def _compat(self, p, system, user, max_tokens):
+        cfg = OPENAI_COMPAT[p["name"]]
+        model = p["models"][0]
+        headers = {"Authorization": f"Bearer {os.environ[cfg['key']]}", "Content-Type": "application/json"}
+        if p["name"] == "openrouter":
+            headers.update({"HTTP-Referer": "https://github.com/research-digest", "X-Title": "Research Digest"})
+        payload = {"model": model, "max_tokens": max_tokens, "temperature": 0.3,
                    "messages": [{"role": "system", "content": system + "\n\nRespond with valid JSON only. No markdown fences."},
                                 {"role": "user", "content": user}]}
-        # follow redirects manually so the request stays a POST (requests turns 301/302 into GET)
-        for _ in range(4):
-            r = requests.post(url, headers=headers, json=payload, timeout=300, allow_redirects=False)
-            if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
-                url = requests.compat.urljoin(url, r.headers["location"])
-                log.info("GitHub Models redirected to %s", url)
-                continue
-            break
-        if r.status_code in (400, 404) and ("model" in r.text.lower() and ("unknown" in r.text.lower() or "not found" in r.text.lower() or "unavailable" in r.text.lower())):
-            bad = p["models"].pop(0)
-            log.warning("GitHub model %s not available — trying next", bad)
+        if "gpt-oss" in model:
+            payload["reasoning_effort"] = "low"   # keep the hidden reasoning short so the answer fits
+        r = requests.post(f"{cfg['base']}/chat/completions", headers=headers, json=payload, timeout=300)
+        text = r.text[:300]
+        low = r.text.lower()
+
+        def next_model(reason):
+            p["models"].pop(0)
             if not p["models"]:
-                raise ProviderDown("no GitHub model available")
-            raise RuntimeError(f"model {bad} unavailable")
-        if r.status_code in (401, 403):
-            raise ProviderDown(f"GitHub Models auth {r.status_code}: {r.text[:200]} (workflow needs permissions: models: read)")
-        if r.status_code == 429:
-            e = RuntimeError(f"GitHub Models 429: {r.text[:200]}")
-            e.retry_after = int(r.headers.get("retry-after", "60") or 60)
+                raise ProviderDown(f"{p['name']}: no model left ({reason})")
+            log.warning("%s model %s unusable (%s) — switching to %s", p["name"], model, reason, p["models"][0])
+            e = RuntimeError(f"{p['name']} {model}: {reason}")
+            e.retry_after = 2
             raise e
-        if r.status_code == 413 or "tokens_limit_reached" in r.text:
-            raise RuntimeError(f"GitHub Models request too large: {r.text[:200]}")
+
+        if r.status_code in (401, 403):
+            raise ProviderDown(f"{p['name']} auth HTTP {r.status_code}: {text} (check the API key secret)")
+        if r.status_code == 402:
+            next_model("payment required")
+        if r.status_code in (404, 410) or (r.status_code in (400, 422) and "model" in low and
+                                           any(k in low for k in ("not found", "does not exist", "decommission", "unavailable", "not supported"))):
+            next_model(f"HTTP {r.status_code}")
+        if r.status_code == 413 or "context_length" in low or "too large" in low or "maximum context" in low:
+            next_model("request too large for this model")
+        if r.status_code == 429:
+            ra = r.headers.get("retry-after") or r.headers.get("x-ratelimit-reset-requests") or ""
+            try:
+                ra = float(re.sub(r"[^0-9.]", "", ra) or 0)
+            except ValueError:
+                ra = 0
+            if any(k in low for k in _DAILY) or ra > 120:
+                next_model("daily limit reached")
+            e = RuntimeError(f"{p['name']} 429 rate limit: {text}")
+            e.retry_after = int(min(90, max(ra, 20)))
+            raise e
+        if r.status_code >= 500:
+            e = RuntimeError(f"{p['name']} HTTP {r.status_code}: {text}")
+            e.retry_after = 20
+            raise e
         if r.status_code >= 400:
-            raise RuntimeError(f"GitHub Models HTTP {r.status_code}: {r.text[:300]}")
+            raise RuntimeError(f"{p['name']} HTTP {r.status_code}: {text}")
         try:
             data = r.json()
         except ValueError:
-            raise ProviderDown(f"GitHub Models non-JSON reply (HTTP {r.status_code}, url {r.url}): {r.text[:300]!r}")
+            raise ProviderDown(f"{p['name']} non-JSON reply (HTTP {r.status_code}): {text!r}")
+        if data.get("error"):
+            err = json.dumps(data["error"])[:300]
+            if any(k in err.lower() for k in _DAILY + ("rate",)):
+                next_model(f"error in body: {err}")
+            raise RuntimeError(f"{p['name']} error: {err}")
         choice = (data.get("choices") or [{}])[0]
         content = (choice.get("message") or {}).get("content") or ""
         if not content.strip():
-            raise RuntimeError(f"GitHub Models empty answer (finish_reason={choice.get('finish_reason')}): {r.text[:300]!r}")
+            raise RuntimeError(f"{p['name']} empty answer (finish_reason={choice.get('finish_reason')})")
         return content
 
     def _gemini(self, p, system, user, max_tokens):
@@ -179,7 +235,7 @@ class LLM:
         if r.status_code in (429, 500, 503) and len(p["models"]) > 1:
             p["models"].append(p["models"].pop(0))  # rotate: next attempt uses another model
             e = RuntimeError(f"Gemini {model} HTTP {r.status_code} (overloaded) — switching to {p['models'][0]}")
-            e.retry_after = 5
+            e.retry_after = 20
             raise e
 
         if r.status_code >= 400:
@@ -205,6 +261,7 @@ class LLM:
 
 
 def _parse_json(text: str):
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
     text = re.sub(r"^```(?:json)?|```$", "", (text or "").strip(), flags=re.M).strip()
     try:
         return json.loads(text)
@@ -231,3 +288,33 @@ def _gemini_alternatives(current: str) -> list:
     names.sort(reverse=True)
     flash = [n for n in names if "flash" in n]
     return (flash + [n for n in names if n not in flash])[:4]
+
+
+def _compat_models(name: str) -> list:
+    """Preferred models that the provider still offers, then its other chat models."""
+    cfg = OPENAI_COMPAT[name]
+    try:
+        r = requests.get(f"{cfg['base']}/models", headers={"Authorization": f"Bearer {os.environ[cfg['key']]}"}, timeout=30)
+        r.raise_for_status()
+        rows = r.json().get("data", [])
+    except Exception as e:  # noqa: BLE001
+        log.warning("could not list %s models (%s) — using the built-in list", name, str(e)[:150])
+        return list(cfg["prefer"])
+    ids = []
+    for m in rows:
+        mid = str(m.get("id", ""))
+        if not mid or any(k in mid.lower() for k in _NOT_CHAT) or m.get("active") is False:
+            continue
+        if name == "openrouter":
+            pr = m.get("pricing") or {}
+            if not (mid.endswith(":free") or (str(pr.get("prompt")) in ("0", "0.0") and str(pr.get("completion")) in ("0", "0.0"))):
+                continue   # never use paid OpenRouter models
+            if int(m.get("context_length") or 0) < 16000:
+                continue
+        ids.append(mid)
+    if not ids:
+        log.warning("%s lists no usable chat model", name)
+        return []
+    picked = [m for m in cfg["prefer"] if m in ids]
+    rest = sorted((m for m in ids if m not in picked), key=lambda x: ("70b" not in x and "120b" not in x and "235b" not in x, x))
+    return (picked + rest)[:8]
