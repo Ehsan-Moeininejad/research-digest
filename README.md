@@ -13,9 +13,17 @@
 
 ## مدل زبانی
 
-- **پیش‌فرض: GitHub Models.** مدل رایگان GitHub (پیش‌فرض `openai/gpt-4.1-mini`) با توکن خود workflow کار می‌کند و کلید جداگانه نمی‌خواهد. سهمیهٔ رایگان حدود 150 درخواست در روز است و هر اجرا حدود 50 درخواست مصرف می‌کند.
-- **پشتیبان: Gemini.** اگر GitHub Models در دسترس نباشد یا سهمیه تمام شود، اجرا خودکار به Gemini منتقل می‌شود.
-- **تغییر ترتیب یا مدل:** Variable با نام `LLM_PROVIDER` (مثلاً `gemini,github`)، `GITHUB_MODEL` یا `LLM_MODEL`.
+همهٔ مدل‌ها رایگان‌اند. هر کلیدی که در Secrets باشد استفاده می‌شود و اگر یکی سهمیه‌اش تمام شود یا از دسترس خارج شود، اجرا خودکار سراغ بعدی می‌رود:
+
+1. **Cerebras** (`CEREBRAS_API_KEY`، از `cloud.cerebras.ai`)
+2. **Groq** (`GROQ_API_KEY`، از `console.groq.com/keys`)
+3. **Gemini** (`GEMINI_API_KEY`، از `aistudio.google.com`)
+4. **OpenRouter**، فقط مدل‌های رایگان `:free` (`OPENROUTER_API_KEY`، از `openrouter.ai/keys`)
+
+- فهرست مدل‌های هر سرویس هر بار زنده خوانده می‌شود؛ اگر مدلی حذف یا تغییر نام داده شود یا سهمیهٔ روزانه‌اش تمام شود، مدل دیگری از همان سرویس جایگزین می‌شود.
+- **GitHub Models** از 30 جولای 2026 توسط گیت‌هاب بازنشسته شده و دیگر استفاده نمی‌شود.
+- اگر در یک اجرا هیچ مطلبی آماده نشود، اجرا با ✗ قرمز تمام می‌شود و گیت‌هاب ایمیل خطا می‌فرستد.
+- **تغییر ترتیب یا مدل (اختیاری):** Variable با نام `LLM_PROVIDER` (مثلاً `groq,gemini`)، یا `GROQ_MODEL`، `CEREBRAS_MODEL`، `OPENROUTER_MODEL`، `LLM_MODEL` (برای Gemini).
 
 ## کنترل کیفیت، لیدربورد و نگهداری منابع
 
@@ -36,7 +44,7 @@
 
 | نوع | نام | مقدار |
 |---|---|---|
-| Secret | `GEMINI_API_KEY` | کلید مرحلهٔ 2 |
+| Secret | `GROQ_API_KEY` / `CEREBRAS_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | حداقل یکی (همه رایگان)؛ بخش «مدل زبانی» |
 | Secret | `SMTP_USER` | آدرس جیمیل فرستنده |
 | Secret | `SMTP_PASS` | App Password مرحلهٔ 3 |
 | Secret | `MAIL_TO` | گیرندگان، جداشده با کاما |
