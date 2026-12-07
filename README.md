@@ -13,17 +13,25 @@
 
 ## مدل زبانی
 
-همهٔ مدل‌ها رایگان‌اند. هر کلیدی که در Secrets باشد استفاده می‌شود و اگر یکی سهمیه‌اش تمام شود یا از دسترس خارج شود، اجرا خودکار سراغ بعدی می‌رود:
+همهٔ مدل‌ها رایگان‌اند. هر کلیدی که در Secrets باشد وارد چرخه می‌شود و برنامه مدام بین آن‌ها جابه‌جا می‌شود: سرویسی که شلوغ است یا محدودیت دقیقه‌ای خورده چند ثانیه کنار گذاشته می‌شود و درخواست فوراً به سرویس بعدی می‌رود، و بعد دوباره به چرخه برمی‌گردد. ترتیب ترجیح:
 
-1. **Cerebras** (`CEREBRAS_API_KEY`، از `cloud.cerebras.ai`)
-2. **Groq** (`GROQ_API_KEY`، از `console.groq.com/keys`)
-3. **Gemini** (`GEMINI_API_KEY`، از `aistudio.google.com`)
-4. **OpenRouter**، فقط مدل‌های رایگان `:free` (`OPENROUTER_API_KEY`، از `openrouter.ai/keys`)
+1. **Groq** (`GROQ_API_KEY`، از `console.groq.com/keys`)
+2. **Gemini** (`GEMINI_API_KEY`، از `aistudio.google.com`)
+3. **Cerebras** (`CEREBRAS_API_KEY`)
+4. **SambaNova** (`SAMBANOVA_API_KEY`، از `cloud.sambanova.ai`)
+5. **Mistral** (`MISTRAL_API_KEY`، پلن رایگان Experiment در `console.mistral.ai`)
+6. **NVIDIA NIM** (`NVIDIA_API_KEY`، از `build.nvidia.com`)
+7. **Ollama Cloud** (`OLLAMA_API_KEY`، از `ollama.com/settings/keys`)
+8. **OpenRouter**، فقط مدل‌های رایگان `:free` (`OPENROUTER_API_KEY`، از `openrouter.ai/keys`)
+9. **Hugging Face** (`HF_TOKEN`، از `huggingface.co/settings/tokens`)
+10. **Ollama داخل خود GitHub Actions** (مدل `qwen2.5:3b`، بدون کلید و بدون سهمیه): آخرین پشتیبان؛ کندتر و ضعیف‌تر است و فقط وقتی استفاده می‌شود که همهٔ سرویس‌های ابری چند دقیقه جواب نداده باشند.
 
-- فهرست مدل‌های هر سرویس هر بار زنده خوانده می‌شود؛ اگر مدلی حذف یا تغییر نام داده شود یا سهمیهٔ روزانه‌اش تمام شود، مدل دیگری از همان سرویس جایگزین می‌شود.
+هر سرویس چند مدل دارد و سهمیهٔ هر مدل جداست؛ اگر یک مدل محدودیت بخورد، اول مدل دیگر همان سرویس امتحان می‌شود و اگر همه مشغول باشند، سرویس بعدی.
+
+- فهرست مدل‌های هر سرویس هر بار زنده خوانده می‌شود؛ اگر مدلی حذف شود یا سهمیهٔ روزانه‌اش تمام شود، مدل دیگری از همان سرویس جایگزین می‌شود.
 - **GitHub Models** از 30 جولای 2026 توسط گیت‌هاب بازنشسته شده و دیگر استفاده نمی‌شود.
 - اگر در یک اجرا هیچ مطلبی آماده نشود، اجرا با ✗ قرمز تمام می‌شود و گیت‌هاب ایمیل خطا می‌فرستد.
-- **تغییر ترتیب یا مدل (اختیاری):** Variable با نام `LLM_PROVIDER` (مثلاً `groq,gemini`)، یا `GROQ_MODEL`، `CEREBRAS_MODEL`، `OPENROUTER_MODEL`، `LLM_MODEL` (برای Gemini).
+- **تغییر ترتیب یا مدل (اختیاری):** Variable با نام `LLM_PROVIDER` (مثلاً `groq,gemini,local`)، یا `GROQ_MODEL`، `OLLAMA_MODEL`، `OPENROUTER_MODEL`، `LOCAL_MODEL`، `LLM_MODEL` (برای Gemini).
 
 ## کنترل کیفیت، لیدربورد و نگهداری منابع
 
@@ -44,7 +52,7 @@
 
 | نوع | نام | مقدار |
 |---|---|---|
-| Secret | `GROQ_API_KEY` / `CEREBRAS_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | حداقل یکی (همه رایگان)؛ بخش «مدل زبانی» |
+| Secret | `GROQ_API_KEY`، `GEMINI_API_KEY` و هر کلید رایگان دیگر از بخش «مدل زبانی» | هر تعداد بیشتر، بهتر |
 | Secret | `SMTP_USER` | آدرس جیمیل فرستنده |
 | Secret | `SMTP_PASS` | App Password مرحلهٔ 3 |
 | Secret | `MAIL_TO` | گیرندگان، جداشده با کاما |
