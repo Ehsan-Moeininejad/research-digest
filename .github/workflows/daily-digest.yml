@@ -32,6 +32,17 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      # Emergency fallback: a small free model running inside this runner (no key, no quota, slower).
+      # Starts in the background and is only used when every cloud provider is busy or out of quota.
+      - name: Start local Ollama (background)
+        continue-on-error: true
+        env:
+          LOCAL_MODEL: ${{ vars.LOCAL_MODEL || 'qwen2.5:3b' }}
+        run: |
+          nohup bash -c 'curl -fsSL https://ollama.com/install.sh | sh >/tmp/ollama-install.log 2>&1;
+            sudo systemctl stop ollama 2>/dev/null; OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KEEP_ALIVE=-1 ollama serve >/tmp/ollama.log 2>&1 &
+            sleep 5; ollama pull "${LOCAL_MODEL:-qwen2.5:3b}" >>/tmp/ollama.log 2>&1' >/dev/null 2>&1 &
+
       - name: Build digest
         env:
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
@@ -39,7 +50,14 @@ jobs:
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           CEREBRAS_MODEL: ${{ vars.CEREBRAS_MODEL }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
+          LOCAL_MODEL: ${{ vars.LOCAL_MODEL || 'qwen2.5:3b' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
