@@ -94,6 +94,7 @@ class LLM:
                 else:   # the free flash models this key can use right now, so a busy one is swapped instantly
                     models = GEMINI_MODELS + [m for m in _gemini_alternatives(GEMINI_MODELS[0]) if m not in GEMINI_MODELS]
                 self.providers.append({"name": "gemini", "models": models, "gap": 4.0, "alts": True})
+                log.info("Gemini models in rotation: %s", ", ".join(models))
             elif name == "anthropic" and os.getenv("ANTHROPIC_API_KEY"):
                 self.providers.append({"name": "anthropic", "models": [os.getenv("ANTHROPIC_MODEL") or "claude-haiku-4-5-20251001"], "gap": 0.0})
             elif name == "github":
@@ -291,13 +292,19 @@ class LLM:
     def _gemini(self, p, system, user, max_tokens):
         model = _pick(p)
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        gen = {"responseMimeType": "application/json", "maxOutputTokens": max(max_tokens, 8000)}
-        if model.startswith("gemini-2"):
-            gen.update(temperature=0.3, thinkingConfig={"thinkingBudget": 0})
-        body = {"systemInstruction": {"parts": [{"text": system}]},
-                "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": gen}
+        if model.startswith("gemma-"):
+            # Gemma on the Gemini API takes no system instruction and no JSON mode: put both in the prompt
+            gen = {"maxOutputTokens": min(max(max_tokens, 4000), 8192), "temperature": 0.3}
+            prompt = f"{system}\n\nRespond with valid JSON only. No markdown fences.\n\n{user}"
+            body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": gen}
+        else:
+            gen = {"responseMimeType": "application/json", "maxOutputTokens": max(max_tokens, 8000)}
+            if model.startswith("gemini-2"):
+                gen.update(temperature=0.3, thinkingConfig={"thinkingBudget": 0})
+            body = {"systemInstruction": {"parts": [{"text": system}]},
+                    "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": gen}
         r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=(15, self.read_timeout))
-        if r.status_code == 400 and len(gen) > 2:
+        if r.status_code == 400 and len(gen) > 2 and not model.startswith("gemma-"):
             body["generationConfig"] = {"responseMimeType": "application/json", "maxOutputTokens": gen["maxOutputTokens"]}
             r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=(15, self.read_timeout))
         if r.status_code == 404 and len(p["models"]) > 1:
@@ -321,9 +328,16 @@ class LLM:
         if r.status_code in (429, 500, 503):
             _cool(p, model, 60, f"Gemini {model} HTTP {r.status_code} (busy)")
 
+        if r.status_code in (401, 403) and "key" in r.text.lower():
+            raise ProviderDown(f"Gemini auth HTTP {r.status_code}: {r.text[:200]} (check GEMINI_API_KEY)")
+        if r.status_code in (400, 403):   # this model rejects the request: rest it, other Gemini/Gemma models go on
+            _cool(p, model, 1800, f"Gemini {model} HTTP {r.status_code}: {r.text[:160]}")
         if r.status_code >= 400:
             raise RuntimeError(f"Gemini HTTP {r.status_code}: {r.text[:240]}")
-        parts = r.json()["candidates"][0]["content"]["parts"]
+        cands = r.json().get("candidates") or []
+        if not cands or not (cands[0].get("content") or {}).get("parts"):
+            _cool(p, model, 120, f"Gemini {model} empty answer ({(cands[0].get('finishReason') if cands else 'blocked')})")
+        parts = cands[0]["content"]["parts"]
         return "".join(x.get("text", "") for x in parts if not x.get("thought"))
 
     def _anthropic(self, p, system, user, max_tokens):
@@ -366,11 +380,18 @@ def _gemini_alternatives(current: str) -> list:
     except Exception as e:  # noqa: BLE001
         log.warning("could not list Gemini models: %s", e)
         return []
-    skip = ("image", "tts", "audio", "live", "embedding", "vision", "learnlm", "gemma", "robotics", "computer")
-    names = [n for n in names if n.startswith("gemini-") and n != current and not any(k in n for k in skip)]
-    names.sort(reverse=True)
-    flash = [n for n in names if "flash" in n]
-    return (flash + [n for n in names if n not in flash])[:8]
+    skip = ("image", "tts", "audio", "live", "embedding", "vision", "learnlm", "robotics", "computer", "aqa", "native")
+    names = [n for n in names if n != current and not any(k in n for k in skip)]
+    gemini = sorted((n for n in names if n.startswith("gemini-")), reverse=True)
+    flash = [n for n in gemini if "flash" in n]
+    others = [n for n in gemini if n not in flash]                      # pro etc.: small free quota, still worth a try
+
+    def gemma_size(n):
+        m = re.search(r"(\d+)b", n)
+        return int(m.group(1)) if m else 0
+    # Gemma (open models served on the same free key, separate and generous limits); skip the tiny ones
+    gemma = sorted((n for n in names if n.startswith("gemma-") and gemma_size(n) >= 12), key=gemma_size, reverse=True)
+    return (flash + others + gemma)[:20]
 
 
 def _pick(p) -> str:
