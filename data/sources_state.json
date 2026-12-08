@@ -1815,7 +1815,8 @@
    6.0,
    6.0,
    3.0,
-   4.0
+   4.0,
+   6.0
   ],
   "picks": 3,
   "name": "Search Engine Journal",
@@ -1923,7 +1924,8 @@
    5.0,
    4.0,
    4.0,
-   5.0
+   5.0,
+   3.0
   ],
   "picks": 1,
   "name": "Towards Data Science",
@@ -1932,7 +1934,7 @@
   "kind": "article",
   "last_try": "2026-12-08",
   "last_ok": "2026-12-08",
-  "last_item": "2026-12-07",
+  "last_item": "2026-12-08",
   "tier": 2,
   "until": "2026-12-04",
   "rev": 5,
@@ -2267,7 +2269,8 @@
    5.0,
    5.0,
    6.0,
-   6.0
+   6.0,
+   5.0
   ],
   "picks": 2,
   "name": "Marketing Dive",
@@ -2276,7 +2279,7 @@
   "kind": "article",
   "last_try": "2026-12-08",
   "last_ok": "2026-12-08",
-  "last_item": "2026-12-07",
+  "last_item": "2026-12-08",
   "last_pick": "2026-10-06",
   "tier": 3,
   "rev": 1,
@@ -3306,7 +3309,8 @@
   "scores": [
    8.0,
    9.0,
-   8.0
+   8.0,
+   2.0
   ],
   "picks": 0,
   "name": "IAB Research & Reports",
@@ -3316,7 +3320,7 @@
   "tier": 1,
   "last_try": "2026-12-08",
   "last_ok": "2026-12-08",
-  "last_item": "2026-12-03"
+  "last_item": "2026-12-08"
  },
  "https://deliveroo.engineering/feed.xml": {
   "status": "probation",
