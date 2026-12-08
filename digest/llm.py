@@ -108,6 +108,23 @@ class LLM:
         # free OpenAI-compatible tiers have small per-minute token limits; callers size their batches with this
         self.small = True   # batches sized for the strictest free tier, so any provider in the rotation can take them
         log.info("LLM chain: %s", " → ".join(f"{p['name']}:{p['models'][0]}" for p in self.providers))
+        self._key_check()
+
+    def _key_check(self):
+        """One tiny request per cloud provider at start, so a wrong or expired key shows up in every run's log."""
+        for p in list(self.providers):
+            if p["name"] == "local":
+                continue
+            try:
+                _parse_json(self._call(p, "You are a health check.", 'Reply with exactly {"ok": true}', 300))
+                log.info("key check: %-11s OK", p["name"])
+            except ProviderDown as e:
+                self.providers.remove(p)
+                log.error("key check: %-11s FAILED, removed (%s)", p["name"], str(e)[:200])
+            except Exception as e:  # noqa: BLE001  busy or rate-limited still means the key itself works
+                log.warning("key check: %-11s busy (%s)", p["name"], str(e)[:160])
+        if not self.providers:
+            raise RuntimeError("No usable LLM provider after the key check")
 
     @property
     def model(self):
