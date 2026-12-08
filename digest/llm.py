@@ -103,6 +103,8 @@ class LLM:
                                "(GROQ_API_KEY, GEMINI_API_KEY, CEREBRAS_API_KEY, SAMBANOVA_API_KEY, MISTRAL_API_KEY, "
                                "NVIDIA_API_KEY, OLLAMA_API_KEY, OPENROUTER_API_KEY or HF_TOKEN)")
         self.calls = 0
+        # a provider that answers slowly is treated as busy and the next one is used, instead of blocking for minutes
+        self.read_timeout = 150
         self._last = 0.0
         self.total_failures = 0   # calls on which every provider failed; after 2 the run stops calling (fail fast)
         # free OpenAI-compatible tiers have small per-minute token limits; callers size their batches with this
@@ -112,11 +114,18 @@ class LLM:
 
     def _key_check(self):
         """One tiny request per cloud provider at start, so a wrong or expired key shows up in every run's log."""
+        normal, self.read_timeout = self.read_timeout, 40
+        try:
+            self._key_check_all()
+        finally:
+            self.read_timeout = normal
+
+    def _key_check_all(self):
         for p in list(self.providers):
             if p["name"] == "local":
                 continue
             try:
-                _parse_json(self._call(p, "You are a health check.", 'Reply with exactly {"ok": true}', 300))
+                _parse_json(self._call(p, "You are a health check.", 'Reply with exactly {"ok": true}', 200))
                 log.info("key check: %-11s OK", p["name"])
             except ProviderDown as e:
                 self.providers.remove(p)
@@ -226,7 +235,7 @@ class LLM:
         if "gpt-oss" in model:
             payload["reasoning_effort"] = "low"   # keep the hidden reasoning short so the answer fits
         r = requests.post(f"{cfg['base']}/chat/completions", headers=headers, json=payload,
-                          timeout=1200 if p["name"] == "local" else 300)
+                          timeout=(15, 1200) if p["name"] == "local" else (15, self.read_timeout))
         text = r.text[:300]
         low = r.text.lower()
 
@@ -284,10 +293,10 @@ class LLM:
             gen.update(temperature=0.3, thinkingConfig={"thinkingBudget": 0})
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": gen}
-        r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=300)
+        r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=(15, self.read_timeout))
         if r.status_code == 400 and len(gen) > 2:
             body["generationConfig"] = {"responseMimeType": "application/json", "maxOutputTokens": gen["maxOutputTokens"]}
-            r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=300)
+            r = requests.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=(15, self.read_timeout))
         if r.status_code == 404 and len(p["models"]) > 1:
             p["models"].remove(model)
             e = RuntimeError(f"Gemini model {model} not found — trying {p['models'][0]}")
@@ -322,7 +331,7 @@ class LLM:
             json={"model": p["models"][0], "max_tokens": max_tokens, "temperature": 0.3,
                   "system": system + "\n\nRespond with valid JSON only. No markdown fences, no preamble.",
                   "messages": [{"role": "user", "content": user}]},
-            timeout=300,
+            timeout=(15, self.read_timeout),
         )
         if r.status_code in (401, 403, 404):
             raise ProviderDown(f"Anthropic HTTP {r.status_code}: {r.text[:200]}")
