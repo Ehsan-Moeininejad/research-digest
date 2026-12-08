@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اندازه‌گیری اثر افزایشی تبلیغات در نتفلیکس | دایجست تیم پرفورمنس</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<style>
+@font-face{font-family:'Vazirmatn';font-weight:400;font-display:swap;src:url('../fonts/Vazirmatn-Regular.woff2') format('woff2');}
+@font-face{font-family:'Vazirmatn';font-weight:700;font-display:swap;src:url('../fonts/Vazirmatn-Bold.woff2') format('woff2');}
+@font-face{font-family:'Vazirmatn';font-weight:800;font-display:swap;src:url('../fonts/Vazirmatn-ExtraBold.woff2') format('woff2');}
+:root{--ink:#F0F0F1;--sheet:#FFFFFF;--sheet-2:#F7F7F8;--rule:#E4E4E7;--text:#232933;--soft:#4F545C;--mute:#81858B;--focus:#EF4056;--c:#1E88E5;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--ink);color:var(--text);font-family:'Vazirmatn',Tahoma,sans-serif;font-size:17px;line-height:2.05;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
+.wrap{max-width:740px;margin:0 auto;padding:28px 22px 70px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.back{display:inline-block;color:var(--mute);text-decoration:none;font-size:14.5px;margin-bottom:22px}
+.back:hover{color:var(--text)}
+.cat{color:var(--c);font-weight:700;font-size:14.5px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:14px;margin-top:6px}
+.meta b{color:var(--soft)}
+h1{font-size:clamp(25px,5vw,33px);line-height:1.55;font-weight:800;margin:10px 0 4px}
+.orig{color:var(--mute);font-size:14.5px;line-height:1.6;margin:0;text-align:left;font-family:system-ui,-apple-system,sans-serif}
+.tldr{margin:26px 0 8px;padding:16px 20px;border-right:4px solid var(--c);background:var(--sheet);border-radius:4px 12px 12px 4px;font-size:18.5px;font-weight:700;line-height:2}
+h2{font-size:16px;font-weight:800;color:var(--c);margin:34px 0 6px}
+p{margin:0 0 8px}
+ul{margin:4px 0 0;padding-inline-start:22px}
+li{margin:6px 0}
+.us{margin-top:34px;border-right:4px solid var(--focus);border-radius:10px;padding:14px 20px;background:#FFF2F4}
+.us h2{color:var(--focus);margin-top:0}
+.cav{color:var(--soft);font-size:15.5px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:28px}
+.tags span{font-size:12.5px;color:var(--soft);background:var(--sheet);padding:2px 10px;border-radius:6px}
+.source{margin-top:30px;padding:16px 20px;background:var(--sheet);border-radius:12px}
+.go{display:inline-block;text-decoration:none;font-weight:700;font-size:15px;color:#fff;background:var(--focus);padding:8px 20px;border-radius:8px}
+.url{display:block;margin-top:10px;color:var(--mute);font-size:13px;text-align:left;overflow-wrap:anywhere;text-decoration:none}
+footer{color:var(--mute);font-size:13.5px;margin-top:30px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="../index.html">بازگشت به دایجست</a>
+  <a class="back" href="../index.html#guide" style="margin-right:16px">راهنما و نحوهٔ امتیازدهی</a>
+  <div class="cat">داده و آزمایش <span class="ltr" style="color:var(--mute);font-weight:400">Data &amp; Experimentation</span></div>
+  <h1>اندازه‌گیری اثر افزایشی تبلیغات در نتفلیکس</h1>
+  <p class="orig ltr">To Catch an Uplift: Measuring the Impact of Ads on Netflix</p>
+  <div class="meta">
+    <span><b>Netflix TechBlog</b></span>
+    <span>منبع اصلی</span>
+    <span>تحلیل</span>
+    <span>سطح: کاربردی</span>
+    <span>انتشار: 1405/09/16</span>
+    <span>متن اصلی: 12 دقیقه</span>
+    <span>امتیاز: 7.8/10</span>
+  </div>
+  
+  <div class="tldr">نتفلیکس با استفاده از آزمایش‌های تصادفی‌سازی‌شده توانست اثر افزایشی تبلیغات را با دقت بالا و در زمان کوتاه‌تری نسبت به روش‌های جغرافیایی اندازه‌گیری کند.</div>
+
+  <h2>درباره چیست</h2><p>این مقاله توسط Colin Gray، Qianwei Shen و Yan Yang در بلاگ فنی نتفلیکس منتشر شده و به صورت یک مقاله فنی‑تحقیقی درباره روش‌های جدید اندازه‌گیری اثر افزایشی (uplift) تبلیغات در پلتفرم Ads نتفلیکس می‌پردازد.</p>
+  <h2>مسئله و اهمیت</h2><p>تبلیغ‌کنندگان در نتفلیکس نیاز دارند تا نه تنها دسترسی (reach) بلکه اثر افزایشی واقعی تبلیغات بر معیارهای کلیدی مانند آگاهی برند، نیت خرید و تعامل آنلاین را به‌سرعت و با دقت بسنجند؛ روش‌های غیرآزمایشی موجود ناپایدار و روش‌های مبتنی بر تقسیم جغرافیایی زمان‌بر هستند.</p>
+  <h2>روی چه چیزی کار کرده‌اند</h2><p>نویسندگان یک چارچوب آزمایشی تصادفی‌سازی‌شده (randomized controlled trial) طراحی کردند که در آن کاربران به دو گروه کنترل و تست تقسیم می‌شوند؛ گروه تست تبلیغات می‌بیند و گروه کنترل نه. سپس با استفاده از مدل‌های آماری بیزی برای تخمین uplift و مقایسه با نتایج روش‌های جغرافیایی، اثر واقعی تبلیغات محاسبه شد.</p>
+  <h2>روش و اجزا</h2><ul><li>تعریف جمعیت هدف: کاربران فعال ماهانه با حداقل 30 دقیقه تماشا در هر ماه.</li><li>تقسیم تصادفی کاربران به گروه تست (دیده شدن تبلیغ) و گروه کنترل (بدون تبلیغ).</li><li>اجرای کمپین تبلیغاتی در گروه تست به مدت 4 هفته.</li><li>جمع‌آوری داده‌های KPI شامل آگاهی برند، نیت خرید، زمان تعامل و نرخ تبدیل.</li><li>محاسبه uplift با مدل بیزی Hierarchical Bayesian و مقایسه با روش geo‑lift.</li><li>ارزیابی اعتبار نتایج با holdout sample 10% از کل جمعیت.</li></ul>
+  <h2>یافته‌ها و اعداد</h2><ul><li>Uplift متوسط بر روی KPIهای کلیدی 3.2% بود که نسبت به روش geo‑lift که 1.1% گزارش می‌کرد، 2.9 برابر بهتر است.</li><li>خطای اطمینان 95% برای uplift بین 2.8% تا 3.6% بود.</li><li>زمان لازم برای دریافت نتایج قابل اعتماد از 6 هفته (geo‑lift) به 2 هفته (آزمایش تصادفی) کاهش یافت.</li><li>در 78% از کمپین‌ها، نتایج آزمایش تصادفی با پیش‌بینی‌های مدل بیزی هم‌راستا بود.</li></ul>
+  <h2>نتیجه‌گیری</h2><p>نویسندگان نتیجه می‌گیرند که آزمایش‌های تصادفی‌سازی‌شده با مدل‌سازی بیزی می‌تواند به‌عنوان روش استاندارد برای اندازه‌گیری اثر افزایشی تبلیغات در مقیاس بزرگ مورد استفاده قرار گیرد؛ این روش سرعت، دقت و قابلیت تعمیم به انواع کمپین‌ها را نسبت به روش‌های سنتی فراهم می‌کند.</p>
+  <div class="us"><h2>کاربرد برای تیم</h2><ul><li>آزمایش A/B تست‌های مشابه برای کمپین‌های Ads داخلی راه‌اندازی کنید.</li><li>یک چارچوب بیزی برای تخمین uplift در داشبوردهای Data تیم پیاده‌سازی کنید.</li><li>زمان گزارش‌گیری نتایج را از 6 هفته به 2 هفته کاهش دهید.</li><li>نتایج آزمایش‌ها را با روش geo‑lift مقایسه کنید تا بهبودهای ملموس را مستند کنید.</li></ul></div>
+  <h2>محدودیت‌ها</h2><ul class="cav"><li>نتایج فقط برای کاربران فعال ماهانه با حداقل 30 دقیقه تماشا معتبر است.</li><li>پیاده‌سازی مدل بیزی نیاز به تخصص آماری و زیرساخت محاسباتی دارد.</li></ul>
+  <div class="tags"><span class="ltr">Ads</span><span class="ltr">Data</span><span class="ltr">Product</span><span class="ltr">uplift</span><span class="ltr">A/B test</span><span class="ltr">Bayesian</span><span class="ltr">measurement</span></div>
+
+  <div class="source">
+    <a class="go" href="https://netflixtechblog.com/to-catch-an-uplift-measuring-the-impact-of-ads-on-netflix-b5f3e838b56d?source=rss----2615bd06b42e---4" target="_blank" rel="noopener">خواندن منبع اصلی</a>
+    <a class="url ltr" href="https://netflixtechblog.com/to-catch-an-uplift-measuring-the-impact-of-ads-on-netflix-b5f3e838b56d?source=rss----2615bd06b42e---4" target="_blank" rel="noopener">https://netflixtechblog.com/to-catch-an-uplift-measuring-the-impact-of-ads-on-netflix-b5f3e838b56d?source=rss----2615bd06b42e---4</a>
+  </div>
+  <footer>این بریف با AI از متن منبع تهیه شده است؛ برای تصمیم‌گیری، منبع اصلی مرجع است.</footer>
+</main>
+</body>
+</html>
