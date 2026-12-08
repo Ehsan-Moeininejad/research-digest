@@ -96,6 +96,15 @@ def collect(reg: SourceRegistry, arxiv, since):
 
 
 # ------------------------------------------------------------------ stage 1: triage
+def score_num(v) -> float:
+    """0-10 score from whatever a model returned: 8, "8", "8/10", "8.5 (good)", null."""
+    try:
+        return max(0.0, min(10.0, float(v)))
+    except (TypeError, ValueError):
+        m = re.search(r"\d+(?:\.\d+)?", str(v or ""))
+        return max(0.0, min(10.0, float(m.group()))) if m else 0.0
+
+
 def triage(llm, items, settings):
     cats = settings["categories"]
     cat_list = "\n".join(f"- {k}: {v['en']}" for k, v in cats.items())
@@ -132,10 +141,10 @@ def triage(llm, items, settings):
     items = [it for it in items if it["id"] in out]
     for it in items:
         r = out.get(it["id"], {})
-        it["relevance"] = float(r.get("relevance", 0) or 0)
-        it["quality"] = float(r.get("quality", 0) or 0)
+        it["relevance"] = score_num(r.get("relevance"))
+        it["quality"] = score_num(r.get("quality"))
         it["pre_score"] = round(0.4 * it["relevance"] + 0.6 * it["quality"], 2)
-        cat = r.get("category") or it["hint"]
+        cat = str(r.get("category") or it["hint"]).strip().lower()
         it["category"] = cat if cat in cats else (it["hint"] if it["hint"] in cats else "marketing")
         ctype = r.get("type")
         if it["kind"] != "paper" and ctype in ("tutorial", "insight"):
@@ -247,13 +256,13 @@ def review(llm, items, settings):
                 continue
             it["_reviewed"] = True
             r = res.get(it["id"], {})
-            R, Q = float(r.get("relevance", 0) or 0), float(r.get("quality", 0) or 0)
+            R, Q = score_num(r.get("relevance")), score_num(r.get("quality"))
             bonus = settings.get("tiers", {}).get("score_bonus", {}).get(it.get("tier", 2), 0)
             it["score"] = round(min(10, max(0, 0.35 * R + 0.65 * Q + bonus)), 1)
             pu = str(r.get("primary_url") or "").strip()
             if pu.startswith("http") and urlparse(pu).netloc and urlparse(pu).netloc != urlparse(it["url"]).netloc:
                 it["primary_url"] = pu
-            ok = r.get("verdict") == "accept" and R >= rv["min_relevance"] and Q >= rv["min_quality"]
+            ok = str(r.get("verdict") or "").strip().lower() == "accept" and R >= rv["min_relevance"] and Q >= rv["min_quality"]
             log.info("%s  R%.0f Q%.0f  %-24s %s | %s", "ACCEPT" if ok else "reject", R, Q,
                      it["source"][:24], it["title"][:60], r.get("reason", ""))
             if ok:
@@ -333,8 +342,30 @@ def summarize(llm, picked, settings):
                 results[r.get("id")] = latin_digits(r)
         log.info("briefed %d/%d", min(i + step, len(picked)), len(picked))
 
+    # free models differ in how they fill the schema (null, a list instead of text, "5 min"...): normalise everything
+    def txt(v):
+        if v is None:
+            return ""
+        if isinstance(v, (list, tuple)):
+            return " ".join(txt(x) for x in v if txt(x))
+        if isinstance(v, dict):
+            return " ".join(txt(x) for x in v.values() if txt(x))
+        return str(v).strip()
+
     def lst(v, n):
-        return [str(x).strip() for x in (v or []) if str(x).strip()][:n]
+        if v is None:
+            return []
+        if isinstance(v, str):
+            v = [x for x in re.split(r"\n+", v) if x.strip()]
+        elif isinstance(v, dict):
+            v = list(v.values())
+        elif not isinstance(v, (list, tuple)):
+            v = [v]
+        return [txt(x).lstrip("-•* ").strip() for x in v if txt(x)][:n]
+
+    def minutes(v):
+        m = re.search(r"\d+", str(v or ""))
+        return max(1, min(60, int(m.group()))) if m else 5
 
     final = []
     for it in picked:
@@ -345,14 +376,14 @@ def summarize(llm, picked, settings):
             "id": it["id"], "url": it["url"], "source": it["source"], "src_key": it.get("src_key"),
             "kind": it["kind"], "title": it["title"], "published": it["published"],
             "category": it["category"], "score": it["score"],
-            "title_fa": s.get("title_fa") or it["title"], "tldr": s.get("tldr", ""),
-            "about": s.get("about", ""), "problem": s.get("problem", ""), "approach": s.get("approach", ""),
+            "title_fa": txt(s.get("title_fa")) or it["title"], "tldr": txt(s.get("tldr")),
+            "about": txt(s.get("about")), "problem": txt(s.get("problem")), "approach": txt(s.get("approach")),
             "steps": lst(s.get("steps"), 6), "findings": lst(s.get("findings"), 6),
-            "conclusion": s.get("conclusion", ""), "for_us": lst(s.get("for_us"), 4),
+            "conclusion": txt(s.get("conclusion")), "for_us": lst(s.get("for_us"), 4),
             "caveats": lst(s.get("caveats"), 3),
-            "teams": [t for t in (s.get("teams") or []) if t in TEAMS][:4],
+            "teams": [t for t in lst(s.get("teams"), 8) if t in TEAMS][:4],
             "level": s.get("level") if s.get("level") in ("intro", "practitioner", "advanced") else "practitioner",
-            "tags": lst(s.get("tags"), 4), "read_minutes": int(s.get("read_minutes") or 5),
+            "tags": lst(s.get("tags"), 4), "read_minutes": minutes(s.get("read_minutes")),
             "tier": it.get("tier", 2), "via": it.get("via"),
         })
     order = list(settings["categories"])
@@ -362,7 +393,7 @@ def summarize(llm, picked, settings):
 def editor_note(llm, articles):
     if not articles:
         return ""
-    brief = [{"title": a["title_fa"], "takeaway": a.get("tldr", ""), "conclusion": a.get("conclusion", "")[:400]} for a in articles]
+    brief = [{"title": a["title_fa"], "takeaway": str(a.get("tldr") or ""), "conclusion": str(a.get("conclusion") or "")[:400]} for a in articles]
     system = ("You are the editor of a Persian research digest. Write in Persian using ONLY Latin digits 0-9, "
               "report-style, no direct address to the reader, no hype.")
     user = ('Write a JSON object {"note": "..."}: a 2-3 sentence Persian editorial naming the most '

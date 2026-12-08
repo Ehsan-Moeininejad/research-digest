@@ -42,7 +42,7 @@ class Leaderboard:
                 continue
             pool = current + cands
             if len(pool) <= size:
-                ranked = sorted(pool, key=lambda e: -e["score"])
+                ranked = sorted(pool, key=lambda e: -(e.get("score") or 0))
             else:
                 ranked = self._compare(llm, meta, pool, size)
             self.board[cat] = ranked[:size]
@@ -54,7 +54,8 @@ class Leaderboard:
     def _compare(self, llm, meta, pool, size):
         """Head-to-head judgement: is the newcomer really better than what is already on the list?"""
         brief = [{"id": e["id"], "source": e["source"], "type": e.get("kind"), "title": e["title"],
-                  "takeaway": (e.get("tldr") or e.get("summary", ""))[:300], "conclusion": (e.get("conclusion") or e.get("whats_new", ""))[:300], "score": e["score"]} for e in pool]
+                  "takeaway": str(e.get("tldr") or e.get("summary") or "")[:300],
+                  "conclusion": str(e.get("conclusion") or e.get("whats_new") or "")[:300], "score": e.get("score", 0)} for e in pool]
         system = ("You curate an all-time top-%d reference list for a marketing team, category: %s. "
                   "Judge lasting reference value: depth, evidence, originality, practical applicability. "
                   "Recency is NOT a criterion; a newer item enters only if it is genuinely better." % (size, meta["en"]))

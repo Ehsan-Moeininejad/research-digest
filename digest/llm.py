@@ -63,7 +63,9 @@ OPENAI_COMPAT = {
 DEFAULT_CHAIN = "groq,gemini,cerebras,sambanova,mistral,nvidia,ollama,openrouter,huggingface,local"
 _NOT_CHAT = ("whisper", "tts", "guard", "embed", "audio", "vision", "image", "playai", "orpheus", "compound",
              "safeguard", "moderation", "transcribe", "speech", "rerank", "reward", "ocr", "pixtral", "codestral",
-             "devstral", "voxtral", "-vl", "nemoretriever", "parse", "detector", "clip", "nv-embed")
+             "devstral", "voxtral", "-vl", "nemoretriever", "parse", "detector", "clip", "nv-embed", "starcoder", "coder",
+             "code", "math", "base", "nemotron-mini", "riva", "cosmos", "fuyu", "kosmos", "neva", "vila", "paligemma",
+             "deplot", "translate", "-1b", "-2b", "-3b", "gemma-2b", "phi-3-mini", "embedqa", "nemoguard", "shield")
 _DAILY = ("per day", "per-day", "free-models-per", "usage limit", "weekly", "session limit", "tpd", "rpd", "daily", "quota", "credits", "insufficient")
 
 
@@ -399,5 +401,14 @@ def _compat_models(name: str) -> list:
         log.warning("%s lists no usable chat model", name)
         return []
     picked = [m for m in cfg["prefer"] if m in ids]
-    rest = sorted((m for m in ids if m not in picked), key=lambda x: ("70b" not in x and "120b" not in x and "235b" not in x, x))
-    return (picked + rest)[:8]
+
+    def rank(x):   # big general instruction models first, small ones last
+        lx = x.lower()
+        big = any(k in lx for k in ("70b", "120b", "235b", "405b", "deepseek-v3", "maverick", "kimi", "qwen3-235", "glm-4", "mistral-large", "mistral-medium"))
+        mid = any(k in lx for k in ("32b", "27b", "24b", "22b", "scout", "mixtral", "mistral-small"))
+        tiny = any(k in lx for k in ("8b", "7b", "9b", "4b", "mini", "nano", "small"))
+        chat = any(k in lx for k in ("instruct", "chat", "-it", "gpt-oss"))
+        return (0 if big else 1 if mid else 3 if tiny else 2, 0 if chat else 1, lx)
+    rest = sorted((m for m in ids if m not in picked), key=rank)
+    allm = picked + rest            # preferred first within each size class, big models before small ones
+    return sorted(allm, key=lambda m: (rank(m)[0], allm.index(m)))[:8]
