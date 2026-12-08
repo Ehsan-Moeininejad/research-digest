@@ -234,8 +234,11 @@ class LLM:
                                 {"role": "user", "content": user}]}
         if "gpt-oss" in model:
             payload["reasoning_effort"] = "low"   # keep the hidden reasoning short so the answer fits
-        r = requests.post(f"{cfg['base']}/chat/completions", headers=headers, json=payload,
-                          timeout=(15, 1200) if p["name"] == "local" else (15, self.read_timeout))
+        try:
+            r = requests.post(f"{cfg['base']}/chat/completions", headers=headers, json=payload,
+                              timeout=(15, 1200) if p["name"] == "local" else (15, self.read_timeout))
+        except requests.exceptions.Timeout:
+            _cool(p, model, 600, f"no answer within {self.read_timeout}s (slow model)")
         text = r.text[:300]
         low = r.text.lower()
 
@@ -250,8 +253,8 @@ class LLM:
 
         if r.status_code in (401, 403):
             raise ProviderDown(f"{p['name']} auth HTTP {r.status_code}: {text} (check the API key secret)")
-        if r.status_code == 402:
-            next_model("payment required")
+        if r.status_code == 402:   # the account has no free credit left: every model of this provider will say the same
+            raise ProviderDown(f"{p['name']}: payment required — no free credit on this account")
         if r.status_code in (404, 410) or (r.status_code in (400, 422) and "model" in low and
                                            any(k in low for k in ("not found", "does not exist", "decommission", "unavailable", "not supported"))):
             next_model(f"HTTP {r.status_code}")
