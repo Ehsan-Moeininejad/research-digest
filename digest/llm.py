@@ -380,7 +380,7 @@ def _gemini_alternatives(current: str) -> list:
     except Exception as e:  # noqa: BLE001
         log.warning("could not list Gemini models: %s", e)
         return []
-    skip = ("image", "tts", "audio", "live", "embedding", "vision", "learnlm", "robotics", "computer", "aqa", "native")
+    skip = ("image", "tts", "audio", "live", "embedding", "vision", "learnlm", "robotics", "computer", "aqa", "native", "banana", "veo", "imagen", "lyria")
     names = [n for n in names if n != current and not any(k in n for k in skip)]
     gemini = sorted((n for n in names if n.startswith("gemini-")), reverse=True)
     flash = [n for n in gemini if "flash" in n]
@@ -391,7 +391,7 @@ def _gemini_alternatives(current: str) -> list:
         return int(m.group(1)) if m else 0
     # Gemma (open models served on the same free key, separate and generous limits); skip the tiny ones
     gemma = sorted((n for n in names if n.startswith("gemma-") and gemma_size(n) >= 12), key=gemma_size, reverse=True)
-    return (flash + others + gemma)[:20]
+    return flash + gemma + others   # every free text model of this key: flash first, then Gemma, then pro/other
 
 
 def _pick(p) -> str:
