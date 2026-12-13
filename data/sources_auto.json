@@ -105,5 +105,24 @@
   "origin": "scout",
   "added": "2026-12-06",
   "why": "پیشنهاد هفتگی منابع (2026-12-06)"
+ },
+ {
+  "name": "Meta Business Blog",
+  "url": "https://about.fb.com/feed",
+  "hint": "performance",
+  "tier": 1,
+  "origin": "scout",
+  "added": "2026-12-13",
+  "why": "پیشنهاد هفتگی منابع (2026-12-13)"
+ },
+ {
+  "name": "Google Ads Engineering Blog",
+  "url": "https://ads-developers.googleblog.com/rss.xml",
+  "hint": "performance",
+  "tier": 1,
+  "origin": "scout",
+  "added": "2026-12-13",
+  "why": "پیشنهاد هفتگی منابع (2026-12-13)",
+  "type": "tutorial"
  }
 ]
