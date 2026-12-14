@@ -2745,7 +2745,7 @@
  },
  "http://export.arxiv.org/api/query?search_query=abs%3Aadvertising%20AND%20%28cat%3Acs.IR%20OR%20cat%3Acs.LG%20OR%20cat%3Aecon.GN%29&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
    6.0,
    7.0,
@@ -2814,7 +2814,7 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
+  "last_ok": "2026-12-14",
   "last_item": "2026-12-10",
   "last_pick": "2026-12-11",
   "tier": 1,
@@ -2823,7 +2823,7 @@
  },
  "http://export.arxiv.org/api/query?search_query=abs%3Auplift%20AND%20%28abs%3Amarketing%20OR%20abs%3Acoupon%20OR%20abs%3Aincentive%29&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
    8.0,
    2.0,
@@ -2839,7 +2839,7 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
+  "last_ok": "2026-12-14",
   "last_item": "2026-12-10",
   "tier": 1,
   "rev": 2,
@@ -2848,7 +2848,7 @@
  },
  "http://export.arxiv.org/api/query?search_query=abs%3Ae-commerce%20AND%20abs%3Arecommendation%20AND%20cat%3Acs.IR&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
    7.0,
    8.0,
@@ -2882,7 +2882,7 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
+  "last_ok": "2026-12-14",
   "last_item": "2026-12-04",
   "tier": 1,
   "rev": 17,
@@ -2891,7 +2891,7 @@
  },
  "http://export.arxiv.org/api/query?search_query=abs%3Achurn%20OR%20%28abs%3Acustomer%20AND%20abs%3Aretention%29&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
    5.0,
    4.0,
@@ -2950,7 +2950,9 @@
    6.0,
    5.0,
    6.0,
-   2.0
+   2.0,
+   7.0,
+   4.0
   ],
   "picks": 1,
   "name": "arXiv · Retention",
@@ -2958,16 +2960,16 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
-  "last_item": "2026-12-09",
+  "last_ok": "2026-12-14",
+  "last_item": "2026-12-11",
   "tier": 1,
-  "rev": 10,
+  "rev": 11,
   "acc": 2,
   "last_pick": "2026-10-30"
  },
  "http://export.arxiv.org/api/query?search_query=%28abs%3Apromotion%20OR%20abs%3Acoupon%20OR%20abs%3Adiscount%29%20AND%20%28abs%3Ae-commerce%20OR%20abs%3Aretail%20OR%20abs%3Amarketing%29&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
    4.0,
    8.0,
@@ -3036,7 +3038,7 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
+  "last_ok": "2026-12-14",
   "last_item": "2026-12-10",
   "tier": 1,
   "rev": 22,
@@ -3045,12 +3047,8 @@
  },
  "http://export.arxiv.org/api/query?search_query=%28abs%3ALLM%20OR%20abs%3Aagent%29%20AND%20%28abs%3Amarketing%20OR%20abs%3Aadvertising%20OR%20abs%3Ae-commerce%29&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
-   4.0,
-   6.0,
-   4.0,
-   8.0,
    5.0,
    5.0,
    6.0,
@@ -3106,7 +3104,11 @@
    8.0,
    7.0,
    3.0,
-   3.0
+   3.0,
+   7.0,
+   5.0,
+   6.0,
+   6.0
   ],
   "picks": 24,
   "name": "arXiv · LLM for Marketing",
@@ -3114,16 +3116,16 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
-  "last_item": "2026-12-10",
+  "last_ok": "2026-12-14",
+  "last_item": "2026-12-11",
   "last_pick": "2026-12-11",
   "tier": 1,
-  "rev": 54,
+  "rev": 55,
   "acc": 25
  },
  "http://export.arxiv.org/api/query?search_query=cat%3Aecon.GN%20AND%20%28abs%3Aplatform%20OR%20abs%3Amarketplace%20OR%20abs%3Apricing%29&sortBy=submittedDate&sortOrder=descending&max_results=40": {
   "status": "active",
-  "fails": 1,
+  "fails": 0,
   "scores": [
    8.0,
    4.0,
@@ -3192,7 +3194,7 @@
   "origin": "config",
   "kind": "paper",
   "last_try": "2026-12-14",
-  "last_ok": "2026-12-13",
+  "last_ok": "2026-12-14",
   "last_item": "2026-12-10",
   "tier": 1,
   "rev": 12,
