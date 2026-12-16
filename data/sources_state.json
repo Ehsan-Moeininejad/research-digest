@@ -1084,6 +1084,7 @@
    4.0,
    7.0,
    6.0,
+   5.0,
    5.0
   ],
   "picks": 1,
@@ -1093,7 +1094,7 @@
   "kind": "article",
   "last_try": "2026-12-16",
   "last_ok": "2026-12-16",
-  "last_item": "2026-12-10",
+  "last_item": "2026-12-16",
   "tier": 1,
   "rev": 6,
   "acc": 2,
@@ -1248,7 +1249,7 @@
  },
  "https://andrewchen.substack.com/feed": {
   "status": "active",
-  "fails": 0,
+  "fails": 1,
   "scores": [],
   "picks": 0,
   "name": "Andrew Chen",
@@ -1301,7 +1302,8 @@
    8.0,
    8.0,
    6.0,
-   7.0
+   7.0,
+   6.0
   ],
   "picks": 2,
   "name": "Growth Unhinged",
@@ -1311,7 +1313,7 @@
   "last_try": "2026-12-16",
   "tier": 2,
   "last_ok": "2026-12-16",
-  "last_item": "2026-12-09",
+  "last_item": "2026-12-16",
   "rev": 3,
   "acc": 2,
   "last_pick": "2026-12-10"
@@ -2009,7 +2011,8 @@
    7.0,
    4.0,
    5.0,
-   4.0
+   4.0,
+   3.0
   ],
   "picks": 0,
   "name": "Machine Learning Mastery",
@@ -2018,7 +2021,7 @@
   "kind": "article",
   "last_try": "2026-12-16",
   "last_ok": "2026-12-16",
-  "last_item": "2026-12-15",
+  "last_item": "2026-12-16",
   "tier": 2,
   "resolved_url": "https://feeds.feedburner.com/MachineLearningMastery",
   "rev": 1,
@@ -2228,7 +2231,7 @@
  },
  "https://www.practicalecommerce.com/feed": {
   "status": "active",
-  "fails": 2,
+  "fails": 0,
   "scores": [
    3.0,
    6.0,
@@ -2260,6 +2263,8 @@
    6.0,
    4.0,
    5.0,
+   5.0,
+   3.0,
    5.0
   ],
   "picks": 2,
@@ -2268,8 +2273,8 @@
   "origin": "scout",
   "kind": "article",
   "last_try": "2026-12-16",
-  "last_ok": "2026-12-15",
-  "last_item": "2026-12-14",
+  "last_ok": "2026-12-16",
+  "last_item": "2026-12-16",
   "last_pick": "2026-12-12",
   "tier": 2,
   "until": "2026-12-04",
@@ -2654,7 +2659,10 @@
    7.0,
    6.0,
    6.0,
-   5.0
+   5.0,
+   6.0,
+   6.0,
+   7.0
   ],
   "picks": 2,
   "name": "HubSpot Marketing",
@@ -2663,7 +2671,7 @@
   "kind": "article",
   "last_try": "2026-12-16",
   "last_ok": "2026-12-16",
-  "last_item": "2026-12-15",
+  "last_item": "2026-12-16",
   "tier": 3,
   "rev": 13,
   "acc": 1,
