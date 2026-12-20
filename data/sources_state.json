@@ -1265,7 +1265,7 @@
  },
  "https://andrewchen.substack.com/feed": {
   "status": "active",
-  "fails": 1,
+  "fails": 2,
   "scores": [],
   "picks": 0,
   "name": "Andrew Chen",
