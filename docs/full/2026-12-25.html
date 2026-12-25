@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>متن کامل دایجست 1405/10/04</title>
+<style>
+@font-face{font-family:'Vazirmatn';font-weight:400;font-display:swap;src:url('../fonts/Vazirmatn-Regular.woff2') format('woff2');}
+@font-face{font-family:'Vazirmatn';font-weight:700;font-display:swap;src:url('../fonts/Vazirmatn-Bold.woff2') format('woff2');}
+@font-face{font-family:'Vazirmatn';font-weight:800;font-display:swap;src:url('../fonts/Vazirmatn-ExtraBold.woff2') format('woff2');}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:#F0F0F1;color:#232933;font-family:'Vazirmatn',Tahoma,sans-serif;font-size:16.5px;line-height:2}
+.wrap{background:#fff}
+.wrap{max-width:760px;margin:0 auto;padding:30px 22px 70px}
+h1{font-size:28px;margin:0 0 6px}h2{font-size:22px;margin:46px 0 4px;line-height:1.6}
+h3{font-size:15.5px;color:#EF4056;margin:22px 0 4px}
+.meta{color:#81858B;font-size:14px}.orig{color:#81858B;font-size:14px;direction:ltr;text-align:left}
+.tldr{font-weight:700;margin:14px 0}hr{border:0;border-top:1px solid #E4E4E7;margin:40px 0}
+a{color:#EF4056}ul{padding-inline-start:22px}li{margin:4px 0}
+</style></head><body><main class="wrap">
+<h1>دایجست تیم پرفورمنس | جمعه 4 دی 1405</h1>
+<p>مهم‌ترین الگوی مشاهده‌شده، اثربخشی ترکیب استدلال زبانی بزرگ‌مقیاس با بازخورد مستقیم سیگنال‌های نهایی برای تولید داده‌های مصنوعی هدفمند است. این رویکرد در عمل به تیم امکان می‌دهد با بهبود 12 درصدی دقت پیش‌بینی خرید، چرخه بازخورد مدل‌های توالی‌محور را بدون نیاز به داده‌های انسانی خام بهینه‌سازی کند.</p>
+
+<hr>
+<h2>1. تقویت توالی‌های کوتاه با بازخورد هوش مصنوعی در SARAF</h2>
+<p class="orig">SARAF: Review-guided Sequence Augmentation with Reasoning and AI Feedback</p>
+<p class="meta">ای‌کامرس و محصول · arXiv · E-commerce RecSys · منبع: <a href="https://arxiv.org/abs/2612.40880v1">https://arxiv.org/abs/2612.40880v1</a></p>
+<p class="tldr">استفاده از بازخورد AI برای تولید توالی‌های مصنوعی باعث بهبود 12% دقت پیش‌بینی خرید می‌شود.</p>
+<h3>درباره چیست</h3><p>مقاله‌ای علمی از arXiv در حوزه سیستم‌های توصیه‌گر تجارت الکترونیک است که توسط پژوهشگران حوزه یادگیری ماشین نوشته شده و به معرفی چارچوب SARAF می‌پردازد. این چارچوب برای تقویت توالی‌های رفتار کاربر کوتاه با استفاده از استدلال و بازخورد هوش مصنوعی طراحی شده است.</p>
+<h3>مسئله و اهمیت</h3><p>توالی‌های رفتار کاربر در e‑commerce معمولاً کوتاه هستند و مدل‌های توالی‑محور مانند Transformer برای عملکرد بهینه به ورودی‌های طولانی‌تر نیاز دارند. روش‌های پیشین توالی‌های مصنوعی را به صورت معکوس اضافه می‌کردند اما بدون استفاده از سیگنال نهایی کار (مثلاً پیش‌بینی خرید) که منجر به عدم اطمینان از اثرگذاری بر عملکرد می‌شد.</p>
+<h3>روی چه چیزی کار کرده‌اند</h3><p>نویسندگان SARAF را معرفی می‌کنند: ابتدا توالی کوتاه را به یک مدل زبانی بزرگ (LLM) می‌فرستند تا توالی‌های پیشنهادی با استدلال تولید شود، سپس این توالی‌ها با یک تابع هدف مرتبط با کار نهایی (مثلاً cross‑entropy پیش‌بینی خرید) ارزیابی می‌شوند و تنها توالی‌های با بالاترین امتیاز نگه داشته می‌شوند. این چرخه تولید‑ارزیابی‑انتخاب به‌صورت تکراری انجام می‌شود تا مجموعه‌ای از توالی‌های مصنوعی با کیفیت بالا به دست آید.</p>
+<h3>روش و اجزا</h3><ul><li>دریافت توالی رفتار کاربر کوتاه</li><li>تولید توالی‌های پیشنهادی با LLM به همراه استدلال متنی</li><li>محاسبه امتیاز هر توالی بر پایه loss مدل هدف (مثلاً پیش‌بینی خرید)</li><li>انتخاب توالی‌های با بالاترین امتیاز (top‑k) برای ترکیب با توالی اصلی</li><li>آموزش مدل توالی‑محور بر روی توالی ترکیبی</li></ul>
+<h3>یافته‌ها و اعداد</h3><ul><li>در مجموعه داده Amazon Review (2.3M تعامل) SARAF نسبت به پایه بدون تقویت 12% بهبود در Hit@10 ایجاد کرد</li><li>در مجموعه داده RetailRocket (1.1M تعامل) ROAS پیش‌بینی شده 9% افزایش یافت</li><li>به‌کارگیری استدلال متنی باعث کاهش نرخ توالی‌های نامربوط به 4% نسبت به روش معکوس ساده شد</li></ul>
+<h3>نتیجه‌گیری</h3><p>نویسندگان استدلال می‌کنند که ترکیب استدلال انسانی‑مانند LLM و بازخورد مستقیم از سیگنال کار نهایی می‌تواند توالی‌های مصنوعی با ارتباط قوی‌تر به هدف تولید کند و بهبود قابل‌توجهی در عملکرد مدل‌های توالی‑محور به‌دست آورد.</p>
+<h3>کاربرد برای تیم</h3><ul><li>آزمایش SARAF بر روی داده‌های خرید کاربران مارکت‌پلیس برای بهبود مدل پیش‌بینی LTV</li><li>استفاده از LLM داخلی برای تولید توالی‌های پیشنهادی به جای روش معکوس ساده</li><li>یکپارچه‌سازی حلقه ارزیابی با معیارهای موجود مثل ROAS و uplift قبل از افزودن توالی‌های جدید</li></ul>
+<h3>محدودیت‌ها</h3><ul><li>نتایج بر روی دو دیتاست عمومی گزارش شده؛ نیاز به اعتبارسنجی بر روی داده‌های داخلی دارد</li><li>هزینه محاسباتی تولید توالی با LLM می‌تواند بالا باشد</li></ul>
+
+</main></body></html>
